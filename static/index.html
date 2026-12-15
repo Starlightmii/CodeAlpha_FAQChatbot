@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CodeAlpha FAQ Chatbot</title>
+<style>
+  * { box-sizing: border-box; margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  body { background: linear-gradient(135deg, #0f172a, #1e3a5f); min-height: 100vh; display: flex; justify-content: center; padding: 16px; }
+  .app { width: 100%; max-width: 720px; display: flex; flex-direction: column; }
+  header { color: #fff; padding: 18px 4px 12px; }
+  header h1 { font-size: 1.5rem; }
+  header p { opacity: .8; font-size: .9rem; margin-top: 4px; }
+  #chat { flex: 1; background: rgba(255,255,255,.96); border-radius: 16px; padding: 16px; overflow-y: auto; min-height: 420px; max-height: 62vh; display: flex; flex-direction: column; gap: 10px; }
+  .msg { max-width: 85%; padding: 10px 14px; border-radius: 16px; line-height: 1.45; font-size: .95rem; white-space: pre-wrap; }
+  .user { align-self: flex-end; background: #2563eb; color: #fff; border-bottom-right-radius: 4px; }
+  .bot { align-self: flex-start; background: #eef2ff; color: #1e293b; border-bottom-left-radius: 4px; }
+  .meta { font-size: .75rem; opacity: .65; margin-top: 6px; }
+  #chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 2px; }
+  .chip { background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.35); padding: 7px 12px; border-radius: 999px; font-size: .82rem; cursor: pointer; }
+  .chip:hover { background: rgba(255,255,255,.28); }
+  form { display: flex; gap: 8px; }
+  input { flex: 1; padding: 13px 16px; border-radius: 999px; border: none; font-size: 1rem; outline: none; }
+  button { padding: 13px 22px; border-radius: 999px; border: none; background: #f59e0b; color: #111; font-weight: 700; cursor: pointer; }
+  button:hover { background: #fbbf24; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>🤖 CodeAlpha FAQ Chatbot</h1>
+    <p>Ask about the AI internship, AI/ML basics, or NLP. Answers matched with TF-IDF + cosine similarity.</p>
+  </header>
+  <div id="chat"></div>
+  <div id="chips"></div>
+  <form id="form">
+    <input id="input" placeholder="Type your question…" autocomplete="off" autofocus>
+    <button type="submit">Send</button>
+  </form>
+</div>
+<script>
+const chat = document.getElementById('chat');
+const input = document.getElementById('input');
+
+function addMsg(text, cls, meta) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + cls;
+  div.textContent = text;
+  if (meta) {
+    const m = document.createElement('div');
+    m.className = 'meta';
+    m.textContent = meta;
+    div.appendChild(m);
+  }
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+async function ask(question) {
+  addMsg(question, 'user');
+  const res = await fetch('/api/chat', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({question})
+  });
+  const data = await res.json();
+  const meta = data.fallback
+    ? 'No confident match (confidence ' + data.confidence + ')'
+    : 'Matched: "' + data.matched_question + '" · confidence ' + data.confidence;
+  addMsg(data.answer, 'bot', meta);
+}
+
+document.getElementById('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const q = input.value.trim();
+  if (!q) return;
+  input.value = '';
+  ask(q);
+});
+
+// Suggested question chips
+fetch('/api/faqs').then(r => r.json()).then(data => {
+  const picks = [0, 1, 7, 13, 16, 18, 25];
+  const chips = document.getElementById('chips');
+  picks.forEach(i => {
+    if (!data.faqs[i]) return;
+    const b = document.createElement('button');
+    b.className = 'chip';
+    b.type = 'button';
+    b.textContent = data.faqs[i].question;
+    b.onclick = () => ask(data.faqs[i].question);
+    chips.appendChild(b);
+  });
+});
+
+addMsg('Hi! I answer FAQs about the CodeAlpha AI internship and AI/ML. Try a suggested question below, or type your own.', 'bot');
+</script>
+</body>
+</html>
